@@ -1,54 +1,152 @@
-# Rift Courier
+<div align="center">
+  <h1>RIFT / COURIER</h1>
+  <p><strong>Drive. Match colors. Escape.</strong></p>
+  <p>A neon-lit hovercraft runner built for the browser.</p>
+  <a href="https://rift-courier-dist.vercel.app"><img src="https://img.shields.io/badge/PLAY_RIFT_COURIER-64F5E6?style=for-the-badge&amp;labelColor=0B1626" alt="Play Rift Courier"></a>
+  <p>
+    <img src="https://img.shields.io/badge/release-v0.6.1-14233D?style=flat-square" alt="Release v0.6.1">
+    <img src="https://img.shields.io/badge/platform-desktop_%2F_mobile-14233D?style=flat-square" alt="Desktop and mobile browser">
+    <img src="https://img.shields.io/badge/JavaScript-ES6%2B-14233D?style=flat-square&amp;logo=javascript&amp;logoColor=64F5E6" alt="JavaScript">
+  </p>
+  <a href="https://rift-courier-dist.vercel.app"><img src="docs/screenshots/main-menu.webp" alt="Rift Courier main menu, neon city and hovercraft" width="100%"></a>
+  <p><sub>Browser game · Free to play · No account or download required</sub></p>
+</div>
 
-**[Play the public browser release](https://rift-courier.boldlodge33.chatgpt.site)** · Version 0.6
+---
 
-An original, zero-dependency arcade hovercraft game. The prototype uses JavaScript and Canvas 2D to project a procedural 3D world; it is not a WebGL engine. No external asset downloads, CDN, account, backend, or paid APIs are required.
+## The game
 
-## Play locally
-Open `dist/index.html` directly, or use any static HTTP server to serve the `dist` directory (for example, `python -m http.server 8000 --directory dist`). Open http://localhost:8000.
+Rift Courier is a lane-based arcade runner set against a series of futuristic landscapes. The rule is simple: match the color of your hovercraft to the gate ahead. Surviving the route takes more than quick steering, though. You have to manage energy, avoid hazards, and decide when to use your blast or shield.
 
-- A/D or Left/Right: change lanes
-- Space: switch between cyan and violet
-- Esc/P: pause
-- Touch: on-screen buttons, or swipe to steer
-- Compatible gamepad: D-pad/stick, primary face button to shift, Start to pause (device testing still needed)
+The project began as a small browser-game prototype and grew into a complete arcade experience with structured missions, an interactive tutorial, an endless run, daily challenges, boss encounters, and a cosmetic unlock system.
 
-## Project structure
-- dist/index.html — menus and HUD
-- dist/style.css — responsive styles
-- dist/game.js — procedural scenery, projected geometry, input, collision, progression, local score, and original sound effects
-- dist/icon.svg — original app mark
+## Game modes
 
-## Android roadmap
-To turn this static game into an Android project, use a free Capacitor setup with its webDir set to dist, a unique package ID, and Android Studio. Build and test on real low- and mid-range devices. Prepare app icons, screenshots, accessibility/content checks, a privacy policy and store listing, then generate a signed Android App Bundle. The Android build is not included in this prototype. Google Play publication requires its own developer registration and review requirements.
+| Mode | What to expect |
+| :--- | :--- |
+| **Missions** | Eight increasingly demanding routes. Collect every required key to unlock the next mission. |
+| **Endless** | A continuously generated course built for chasing personal bests. |
+| **Daily challenge** | A new seeded course each day, with a bonus for completing its objective. |
+| **Practice** | Hands-on lessons for steering, phase switching, energy, hazards, blasts, and shields. |
+| **Boss practice** | Learn to dodge attacks, match a guardian's color, and land a blast at the right moment. |
 
-All visual geometry and game code are original to this prototype; no external licensed art or music is bundled. No ad SDK, analytics or network account is included. Settings and high score are saved locally in browser storage.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/missions.webp" alt="Mission selection screen showing progression and locked missions" width="100%">
+      <br><strong>Mission progression</strong>
+      <br><sub>Finish a route with all its keys to unlock the next challenge.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/garage.webp" alt="Garage showing five hovercraft skins and coin prices" width="100%">
+      <br><strong>The garage</strong>
+      <br><sub>Earn coins, unlock ship appearances, and make the craft your own.</sub>
+    </td>
+  </tr>
+</table>
 
-## Contract Update (v0.2)
-Three sequential contracts: The Outskirts, Chrome District, and Rift Core. Each has a fixed number of mandatory full-width phase locks (3, 4, then 5), active tracking interceptor drones, debris, collectible EMP charge, and an extraction terminal. Locks alternate phase; only a successful phase match recovers the data core. Extract with all cores to unlock the subsequent contract. Missing any core fails extraction. Q/E fires EMP at nearby hazards (40 energy), but EMP cannot breach mandatory locks. Compatible controller's third face button triggers EMP. Contract progress is saved locally.
+## Choose your world
 
-## Learn & Play Update (v0.3)
-The first-run button launches nine hands-on lessons covering movement, both gate colors, crystal collection, avoiding blocks, and power blasts. Practice can be replayed from the menu. Eight finite missions unlock in sequence. Endless run creates new rows of hazards, gates, crystals and drones as the player drives, increasing speed and difficulty over distance. Local scores, mission completion, coins, selected and purchased cosmetics, and tutorial completion persist in browser storage. Coins are earned through play and buy only cosmetic hull styles. No real-money purchases or network dependencies.
+The game features six environments, each with a distinct visual identity. Additional worlds are unlocked with in-game coins earned through play, not real-money purchases.
 
-Run the game's logic tests with `node tests/contracts.test.cjs`.
+<img src="docs/screenshots/world-shop.webp" alt="World shop showing neon city, icy mountains, desert, jungle, space and underwater themes" width="100%">
 
-## Boss & Daily Update (v0.4)
-- Boss battles at missions 4 and 8: dodge the red lane warning, match the guardian's color when it opens, and press Q to blast. The harder guardian attacks two lanes and takes five hits. A separate boss practice mode is available from Missions.
-- E activates a shield for up to two seconds (35% energy), protecting against one normal hazard; it cannot replace matching a gate. Q remains the blast (40%). Eleven interactive lessons include shield practice.
-- Repair and magnet pickups, new procedural scenery for the bridge, harbor, tunnel, storm and rift, and distinct palettes for all eight environments.
-- A deterministic daily course is selected by the device's local calendar date. Reach its distance goal and collect enough keys to earn 35 bonus coins once per day. Daily scores and rewards are local, not synchronized or protected against clock changes.
-- Compatible gamepad: primary face button changes color, third face button blasts, second face button shields. Touch buttons provide the same actions. Physical controller and Android compatibility require device testing.
+| World | Unlock |
+| :--- | :--- |
+| Neon Circuit | Included |
+| Frost Peaks | 60 coins |
+| Sundown Dunes | 100 coins |
+| Emerald Ruins | 150 coins |
+| Orbital Drift | 220 coins |
+| Abyssal Glow | 320 coins |
 
-Logic tests cover all eight missions including both bosses, failed gate matches, blasts, shielding in the eleven-step tutorial, endless mode beyond 2,400 m, coins, boss practice, and deterministic daily rewards.
+Themes and vehicle skins are cosmetic, so the underlying game mechanics stay the same.
 
-## Mobile controls (v0.5)
-Mobile runs prefer landscape: starting a run in portrait pauses the simulation behind a rotate prompt. Rotating back during a run also freezes it until the phone is horizontal again. If fullscreen/orientation locking is unsupported by the browser or in-app webview, the player can rotate manually or choose the portrait fallback. Swipe sideways anywhere on the course to move one lane as soon as the finger crosses a threshold. A swipe changes at most one lane and vertical/cancelled swipes do nothing. Arrow buttons are off by default and can be enabled or hidden directly in gameplay or via Controls from the home and pause screens. The preference is saved on the device. Ability buttons remain visible. Keyboard and gamepad controls are unchanged. Mobile HUD, menus and buttons were adjusted for short landscape viewports. Physical-phone verification is still required.
+## Controls
 
-## Layout fix (v0.5.1)
-The top HUD, notice stack and bottom control deck now use shared flow/grid layouts instead of overlapping independently positioned widgets. Keyboard hints wrap in their allotted column; mobile status cards sit above the controls in a separate row. Verified visually with the tutorial at 982×678, 800×360, 740×320 and 360×740, and with boss practice at 740×320.
+<table>
+  <tr>
+    <th align="left">Action</th>
+    <th align="left">Keyboard</th>
+    <th align="left">Mobile</th>
+  </tr>
+  <tr><td>Steer</td><td><kbd>A</kbd> / <kbd>D</kbd> or arrow keys</td><td>Swipe left / right</td></tr>
+  <tr><td>Change phase</td><td><kbd>Space</kbd></td><td>COLOR</td></tr>
+  <tr><td>Power blast</td><td><kbd>Q</kbd></td><td>BLAST</td></tr>
+  <tr><td>Shield</td><td><kbd>E</kbd></td><td>SHIELD</td></tr>
+  <tr><td>Pause</td><td><kbd>Esc</kbd> or <kbd>P</kbd></td><td>Pause button</td></tr>
+</table>
 
-## World Shop (v0.6)
-Select Themes from the main menu. The original Neon Circuit is included; Frost Peaks (60 coins), Sundown Dunes (100), Emerald Ruins (150), Orbital Drift (220), and Abyssal Glow (320) can be unlocked using coins earned from play. Each has a unique procedural sky, scenery, road palette, visual effects and UI accents. Cards show actual rendered world previews. Purchases unlock and select the world on that browser, and users can switch back to owned themes without paying again. The local coin balance, ownership and selection persist across reloads. Mission geometry, gate colors, controls and difficulty are unchanged. No real-money payments or external assets are included.
+Mobile gameplay is designed for landscape orientation. Optional on-screen steering arrows can be enabled in settings. Start with **Learn to play** if you're new to the game.
 
-## Publishing your own copy
-See PUBLISHING.md for GitHub and Android/Play Console setup. The included Capacitor configuration is an unbuilt starter; native generation and device validation are still required. Use npm start to run the included zero-dependency local server and npm test to run the regression suite.
+## Under the hood
+
+Rift Courier uses a lightweight, framework-free game loop. Pseudo-3D scenery, track geometry, gates and vehicle effects are projected and rendered through the Canvas 2D API. The game keeps its simulation separate from the menu and paused states, while responsive controls support keyboard and touch input.
+
+| Technology | Role |
+| :--- | :--- |
+| HTML5 & CSS3 | Interface, responsive layouts and game HUD |
+| JavaScript | Simulation, collision detection, progression and input |
+| Canvas 2D | Procedural scenery, perspective projection and visual effects |
+| Web Audio API | Generated game sound effects |
+| LocalStorage | Scores, mission progress, coins, skins and settings |
+| Node.js | Local development server and gameplay tests |
+| Vercel | Static web hosting |
+
+No backend, game engine, paid API or external artwork is required to play. Progress is saved on the current browser and device.
+
+## Run locally
+
+Clone the repository and enter the project folder:
+
+```bash
+git clone https://github.com/harshali-nikumbh/rift-courier.git
+cd rift-courier
+```
+
+Open `dist/index.html` in a browser, or use the provided server with Node.js 22+:
+
+```bash
+npm start
+```
+
+The automated test suite covers mission completion, phase gates, boss encounters, daily rewards, mobile controls and progression:
+
+```bash
+npm test
+```
+
+<details>
+<summary><strong>Project structure</strong></summary>
+
+```text
+rift-courier/
+├── dist/
+│   ├── index.html
+│   ├── style.css
+│   ├── game.js
+│   └── icon.svg
+├── docs/screenshots/
+├── scripts/
+├── tests/
+├── store-assets/
+├── capacitor.config.json
+├── package.json
+└── README.md
+```
+
+</details>
+
+## Release notes
+
+**v0.6.1** — Stabilized the menu when returning from a run, corrected header spacing and added regression tests for run transitions.
+
+An Android build is planned; the current release is a browser game.
+
+---
+
+<div align="center">
+  <strong>RIFT / COURIER</strong>
+  <p>Developed by <a href="https://github.com/harshali-nikumbh">Harshali Sanjay Nikumbh</a></p>
+  <p><a href="https://rift-courier-dist.vercel.app">Play the game</a> · <a href="https://github.com/harshali-nikumbh/rift-courier/issues">Report an issue</a></p>
+</div>
