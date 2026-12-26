@@ -1,0 +1,2 @@
+Game source commit: 27069f10795b8458e032953517587f9f696b3124
+Game files are byte-identical to the deployed v0.6 source. Supplemental packaging files are included separately.

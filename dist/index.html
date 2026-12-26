@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><meta name="theme-color" content="#090e1e">
+<title>Rift Courier — Neon skies. One more run.</title>
+<meta name="description" content="Pilot a hovercraft across the neon rift. Dodge, collect energy, and switch phases in this original arcade game.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+<canvas id="world" aria-label="Perspective-rendered neon city hovercraft course"></canvas>
+<div class="vignette"></div>
+<header>
+ <div class="mark"><svg viewBox="0 0 44 44" width="34" height="34" aria-hidden="true"><path d="M22 2 42 13 42 31 22 42 2 31 2 13Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m23 8-13 17h10l-1 11 15-18H23z" fill="currentColor"/></svg><span>RIFT<span class="dim">/</span>COURIER</span></div>
+ <div class="header-actions"><button id="controls" class="icon-btn control-icon" aria-label="Control settings" title="Control settings">⚙</button><button id="sound" class="icon-btn" aria-label="Toggle sound" title="Toggle sound"><span id="soundIcon">◖))</span></button><button id="full" class="icon-btn" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button></div>
+</header>
+<section id="menu" class="screen menu">
+ <div class="menu-left">
+ <div class="menu-copy">
+ <div class="eyebrow"><span class="signal"></span> READY TO PLAY</div>
+ <h1>RIFT<br><em>COURIER</em><span>.</span></h1>
+ <p class="lede">Drive. Match colors. Escape.</p>
+ <p class="intro">Match colors, dodge trouble and defeat powerful bosses. Try a new daily challenge or see how far you can drive.</p>
+ </div><div class="menu-play"><div class="actions"><button class="primary" id="start"><span class="play-symbol">▶</span> Learn to play</button><button class="secondary daily-btn" id="daily">Daily challenge</button><button class="secondary" id="endless">Endless run</button><button class="secondary" id="missions">Missions</button><button class="secondary" id="themes">Themes</button><button class="secondary" id="garage">Garage</button><button class="secondary" id="help">Practice</button></div>
+ <div id="contractMenu" class="contract-preview"></div>
+ <div class="best"><span class="best-label">BEST SCORE</span><strong id="bestMenu">0</strong><span class="coin-balance"><span>◉</span> <strong id="coinMenu">0</strong> coins</span></div>
+ </div></div>
+ <aside class="menu-right"><div class="tag">YOUR SHIP</div><div class="craft-data"><span>MATCH THE GATE</span><strong><i></i> BLUE <b>↔</b> <i class="purple"></i> PURPLE</strong></div></aside>
+ <div class="bottom-note"><span><i class="signal"></i> SOLO ARCADE • LOCAL SAVES</span><span>WORLD SHOP · V0.6</span></div>
+</section>
+<section id="hud" class="hidden" aria-label="Game HUD">
+ <div class="hud-top"><div class="hud-left"><div class="label">SCORE</div><div id="score">000000</div><div class="mini"><span id="distance">0</span> M <span class="sep">/</span> RUN <span id="sector">01</span></div></div>
+ <div class="hud-center"><div id="sectorName">THE OUTSKIRTS</div><div class="progress"><div id="progress"></div></div><div id="objective"></div><div id="combo"></div></div>
+ <div class="hud-right"><button id="pause" class="icon-btn" aria-label="Pause game">Ⅱ</button><div><div class="label">LIVES</div><div id="health" class="health"><b></b><b></b><b></b></div></div></div>
+ </div><div class="notice-stack"><div id="lesson" class="lesson hidden"><div class="lesson-top"><span id="lessonStep"></span><span id="lessonDots"></span></div><strong id="lessonTitle"></strong><p id="lessonText"></p></div>
+ <div id="bossHUD" class="boss-hud hidden"><div class="boss-top"><strong id="bossName"></strong><span id="bossHP"></span></div><div class="boss-track"><div id="bossBar"></div></div><p id="bossHint"></p></div>
+ <div id="threat" role="status" class="hidden"></div><div id="toast" role="status"></div></div><div class="hud-dock">
+ <div class="phase-status" id="phaseStatus"><div class="phase-dot"></div><div><div class="label">YOUR COLOR</div><strong id="phaseLabel">BLUE</strong></div><span class="key">SPACE</span></div>
+ <div id="powerStatus" class="power-status"><div class="label">POWER ENERGY</div><div class="power-track"><div id="energyBar"></div></div><div class="power-detail"><strong id="energyLabel">60%</strong><span id="pulseReady">READY</span></div><div id="shieldStatus" class="shield-status"><span>Shield</span><strong id="shieldLabel">E • READY</strong></div><div id="boostStatus" class="boost-status hidden">MAGNET ON</div></div>
+ <div class="touch-controls"><div class="steering-area"><div class="swipe-hint" id="swipeHint"><span>↔</span> Swipe to steer</div><div class="steer" id="arrowControls"><button id="left" aria-label="Move left">◀</button><button id="right" aria-label="Move right">▶</button></div><button class="arrows-toggle" id="arrowToggle" aria-pressed="false">Show arrows</button></div><div class="abilities"><button id="shield" aria-label="Use shield"><span>⬡</span> SHIELD</button><button id="pulse" aria-label="Use power blast"><span>◎</span> BLAST</button><button id="shift" aria-label="Change color"><span>◈</span> COLOR</button></div></div>
+ <div class="keyboard-hint"><span><kbd>A</kbd> <kbd>D</kbd> STEER</span><span><kbd>SPACE</kbd> CHANGE COLOR</span><span><kbd>Q</kbd> BLAST</span><span><kbd>E</kbd> SHIELD</span><span><kbd>ESC</kbd> PAUSE</span></div></div>
+</section>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<section id="rotateNotice" class="rotate-notice hidden" role="dialog" aria-modal="true" aria-labelledby="rotateTitle">
+ <div class="rotate-card">
+  <div class="rotate-icon" aria-hidden="true"><span></span><b>↻</b></div>
+  <h2 id="rotateTitle">Turn your phone sideways</h2>
+  <p>Play in landscape for a wider view and easier controls. Your run is on hold.</p>
+  <p class="rotate-help">If the screen does not turn, enable auto-rotate on your phone.</p>
+  <button class="primary" id="landscapeFull">Try fullscreen</button>
+  <button class="secondary" id="portraitPlay">Play in portrait instead</button>
+  <button class="rotate-back" id="rotateHome">Back to menu</button>
+ </div>
+</section>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
