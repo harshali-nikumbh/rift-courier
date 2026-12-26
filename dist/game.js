@@ -341,7 +341,154 @@ function render(){
  weather();
  if(state==='running'&&speed>32){ctx.strokeStyle='#b4d9ef42';for(let i=0;i<14;i++){let x=(rand(i+211)-.5)*W*.94+W*.5,y=HY+(rand(i+75)*.55+.1)*H;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(x-W*.5)*.09,y+24);ctx.stroke()}}
 }
-function beep(kind){if(!soundOn)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});const a=audio.createOscillator(),g=audio.createGain();a.type=kind==='hit'||kind==='emp'?'sawtooth':'sine';const f=({shift:450,collect:820,gate:600,hit:105,start:300,emp:180,win:940})[kind]||400;const now=audio.currentTime;a.frequency.setValueAtTime(f,now);a.frequency.exponentialRampToValueAtTime(kind==='hit'?55:f*1.55,now+.09);g.gain.setValueAtTime(.065,now);g.gain.exponentialRampToValueAtTime(.001,now+.16);a.connect(g);g.connect(audio.destination);a.start();a.stop(now+.17)}catch{}}
+// Original, dependency-free arcade sound design. All sounds are synthesized locally.
+// Web Audio is unlocked only by an actual player gesture (including mobile browsers).
+let musicOn=true,effectsOn=true,audioMix=null,noiseBuffer=null,audioPending=false;
+let musicScene='off',musicStep=0,musicNext=0,engineVoices=null,engineUpdate=0;
+const musicVoices=new Set();
+try{musicOn=localStorage.getItem('rift-courier-music')!=='off';effectsOn=localStorage.getItem('rift-courier-effects')!=='off'}catch{}
+function ramp(param,value,seconds=.035){if(!audio)return;param.cancelScheduledValues(audio.currentTime);param.setTargetAtTime(value,audio.currentTime,seconds)}
+function unlockAudio(){
+ if(!soundOn||document.hidden)return;
+ try{
+  if(!audio){
+   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+   audio=new Audio();
+   const master=audio.createGain(),music=audio.createGain(),fx=audio.createGain(),engine=audio.createGain(),limit=audio.createDynamicsCompressor();
+   master.gain.value=.75;music.gain.value=musicOn?.53:0;fx.gain.value=effectsOn?.85:0;engine.gain.value=0;
+   limit.threshold.value=-15;limit.knee.value=16;limit.ratio.value=5;limit.attack.value=.003;limit.release.value=.16;
+   music.connect(master);fx.connect(master);engine.connect(master);master.connect(limit);limit.connect(audio.destination);
+   audioMix={master,music,fx,engine};
+   noiseBuffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*.7),audio.sampleRate);
+   const data=noiseBuffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  }
+  if(audio.state!=='running'&&!audioPending){audioPending=true;audio.resume().catch(()=>{}).finally(()=>{audioPending=false})}
+ }catch{/* Audio is optional; a browser audio failure must never interrupt play. */}
+}
+function tone(bus,type,from,to,duration,volume,at=audio.currentTime,attack=.008,cutoff=0){
+ if(!bus||!audio)return;
+ const o=audio.createOscillator(),g=audio.createGain();o.type=type;
+ o.frequency.setValueAtTime(Math.max(20,from),at);
+ if(from!==to)o.frequency.exponentialRampToValueAtTime(Math.max(20,to),at+duration*.76);
+ g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),at+Math.min(attack,duration*.45));g.gain.exponentialRampToValueAtTime(.0001,at+duration);
+ if(cutoff){const f=audio.createBiquadFilter();f.type='lowpass';f.frequency.value=cutoff;o.connect(f);f.connect(g)}else o.connect(g);
+ g.connect(bus);o.start(at);o.stop(at+duration+.01);
+ if(bus===audioMix.music){musicVoices.add(o);o.onended=()=>musicVoices.delete(o)}
+}
+function hiss(bus,duration,volume,frequency=1100,at=audio.currentTime,band='bandpass'){
+ if(!noiseBuffer||!bus)return;
+ const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+ src.buffer=noiseBuffer;f.type=band;f.frequency.value=frequency;f.Q.value=.8;
+ g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(volume,at+.006);g.gain.exponentialRampToValueAtTime(.0001,at+duration);
+ src.connect(f);f.connect(g);g.connect(bus);src.start(at);src.stop(at+duration+.012);
+ if(bus===audioMix.music){musicVoices.add(src);src.onended=()=>musicVoices.delete(src)}
+}
+function beep(kind){
+ if(!soundOn||!effectsOn||document.hidden)return;
+ if(!audioMix)unlockAudio();
+ if(!audioMix)return;
+ try{
+  // Short, distinctive cues; their gain envelopes leave room for the music and other cues.
+  const t=audio.currentTime+.008,b=audioMix.fx;
+  const n=(type,f,to,d,v,offset=0,cut=0)=>tone(b,type,f,to,d,v,t+offset,.008,cut);
+  const h=(d,v,f,offset=0,band='bandpass')=>hiss(b,d,v,f,t+offset,band);
+  const ch=(notes,spacing=.075,vol=.07)=>notes.forEach((f,i)=>n('triangle',f,f,.23,vol,i*spacing));
+  switch(kind){
+   case 'ui': n('sine',620,810,.075,.055);break;
+   case 'move': h(.13,.052,1600);n('sine',165,115,.11,.035);break;
+   case 'shiftBlue': n('triangle',410,790,.19,.11);n('sine',680,990,.21,.055,.04);break;
+   case 'shiftPurple': n('triangle',790,395,.19,.11);n('sine',980,625,.21,.055,.04);break;
+   case 'collect': ch([880,1174.7],.045,.092);break;
+   case 'gate': ch([587.33,739.99,987.77],.065,.10);h(.17,.045,2650,.04);break;
+   case 'warning': n('square',490,465,.11,.048,0,1500);n('square',490,465,.13,.048,.15,1500);break;
+   case 'drone': n('triangle',255,520,.18,.12);n('triangle',255,520,.17,.092,.22);break;
+   case 'hit': h(.31,.13,450,0,'lowpass');n('sawtooth',155,45,.31,.15,0,650);break;
+   case 'emp': n('sawtooth',720,65,.40,.14,0,2500);h(.38,.105,1200);n('sine',75,37,.28,.12,.07);break;
+   case 'clear': h(.19,.09,780);ch([659.25,880],.05,.065);break;
+   case 'shield': n('sine',170,620,.38,.095);n('triangle',250,790,.29,.072,.045);break;
+   case 'shieldHit': n('triangle',390,160,.22,.08);h(.2,.085,2300);n('sine',740,510,.24,.06,.03);break;
+   case 'repair': ch([523.25,659.25,783.99,1046.5],.065,.075);break;
+   case 'magnet': n('sine',260,780,.30,.085);n('sine',790,270,.32,.075,.15);break;
+   case 'bossStart': n('sawtooth',82,41,.58,.11,0,550);ch([196,233.08,277.18],.14,.08);break;
+   case 'bossAttack': h(.48,.12,680,0,'lowpass');n('sawtooth',180,48,.42,.11,0,1400);break;
+   case 'bossHit': n('triangle',310,126,.25,.095);h(.25,.08,900);ch([392,587.33],.065,.075);break;
+   case 'start': ch([293.66,440,587.33,880],.07,.09);break;
+   case 'win': ch([392,523.25,659.25,783.99,1046.5],.095,.09);n('triangle',261.63,261.63,.78,.08,.28);break;
+   case 'fail': ch([349.23,293.66,220,146.83],.14,.085);n('sine',110,65,.65,.085,.20);break;
+   case 'unlock': ch([523.25,783.99,1046.5,1318.5],.075,.07);break;
+   case 'error': n('triangle',196,142,.12,.055);break;
+   default: n('sine',450,600,.13,.06);
+  }
+ }catch{}
+}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+const chords=[[50,53,57,60],[46,50,53,57],[53,57,60,64],[48,52,55,58]];
+function resetMusic(){
+ if(audio)for(const voice of musicVoices){try{voice.stop(audio.currentTime+.015)}catch{}}
+ musicVoices.clear();musicScene='off';musicStep=0;musicNext=0;
+}
+function syncAudioMix(){
+ if(!audioMix)return;
+ ramp(audioMix.master.gain,soundOn&&!document.hidden?.75:0);
+ ramp(audioMix.music.gain,soundOn&&musicOn?.53:0);
+ ramp(audioMix.fx.gain,soundOn&&effectsOn?.85:0);
+}
+function audioScene(){
+ if(!soundOn||document.hidden)return 'off';
+ if(state==='running'&&!blocked())return boss?'boss':mode==='training'?'practice':'run';
+ if(['menu','help','contracts','garage','dailyMenu','themes'].includes(state)||(state==='controls'&&controlsReturn==='menu'))return 'menu';
+ return 'off';
+}
+function musicTick(){
+ if(!audioMix)return;
+ try{
+  const scene=audioScene(),audible=musicOn?scene:'off',now=audio.currentTime;
+  if(audio.state!=='running'){if(engineVoices)ramp(audioMix.engine.gain,0);return}
+  if(musicScene!==audible){resetMusic();musicScene=audible;musicNext=now+.055}
+  if(audible!=='off'){
+   const fast=audible==='run'||audible==='boss',battle=audible==='boss',tempo=battle?148:fast?128:audible==='practice'?100:92,step=60/tempo/4,b=audioMix.music;
+   if(musicNext<now-.1)musicNext=now+.03;
+   // Sixteenth-note pulse, original four-bar harmony and distinct boss ostinato.
+   while(musicNext<now+.10){
+    const i=musicStep%16,bar=Math.floor(musicStep/16)%4,t=musicNext;
+    const c=battle?[[45,48,52,55],[41,45,48,52],[43,46,50,53],[40,43,47,50]][bar]:chords[bar],root=c[0]-12;
+    if(i===0){c.slice(0,3).forEach(m=>tone(b,'triangle',hz(m),hz(m),step*14,.023,t,.12,950))}
+    if(fast){
+     if(i%4===0||battle&&i===10){tone(b,'sine',110,44,.17,.19,t,.005);tone(b,'triangle',hz(root),hz(root),step*2.6,.09,t,.012,700)}
+     if(i===4||i===12){hiss(b,.11,.07,1550,t);tone(b,'triangle',154,87,.09,.035,t)}
+     if(i%2===0)hiss(b,.042,i%4===2?.048:.025,7600,t,'highpass');
+     if([2,6,9,14].includes(i)){const m=c[[0,2,1,3][[2,6,9,14].indexOf(i)]]+12;tone(b,'triangle',hz(m),hz(m),step*1.75,.05,t,.012,2300)}
+    }else{
+     if(i===0||i===8)tone(b,'sine',hz(root),hz(root),step*7,.075,t,.035);
+     if(i%2===0){const order=[0,2,1,3,2,0,3,1],m=c[order[i/2]]+12;tone(b,'triangle',hz(m),hz(m),step*1.95,.042,t,.025,1800)}
+     if(i===4||i===12)hiss(b,.055,.026,4100,t,'highpass');
+    }
+    musicStep++;musicNext+=step;
+   }
+  }
+  const flying=effectsOn&&['run','practice','boss'].includes(scene);
+  if(flying&&!engineVoices){
+   const low=audio.createOscillator(),high=audio.createOscillator(),filter=audio.createBiquadFilter(),blend=audio.createGain();low.type='triangle';high.type='sine';low.frequency.value=65;high.frequency.value=129;filter.type='lowpass';filter.frequency.value=420;blend.gain.value=.3;low.connect(filter);high.connect(blend);blend.connect(filter);filter.connect(audioMix.engine);low.start();high.start();engineVoices={low,high};
+  }
+  if(engineVoices&&now>=engineUpdate){
+   if(flying){let f=scene==='boss'?57:47+speed*1.08;ramp(engineVoices.low.frequency,f,.09);ramp(engineVoices.high.frequency,f*2.03,.09)}
+   ramp(audioMix.engine.gain,flying?.047:0,.065);engineUpdate=now+.12;
+  }
+ }catch{}
+}
+function toggleAudioSetting(key){
+ if(key==='music'){musicOn=!musicOn;try{localStorage.setItem('rift-courier-music',musicOn?'on':'off')}catch{};resetMusic()}
+ else{effectsOn=!effectsOn;try{localStorage.setItem('rift-courier-effects',effectsOn?'on':'off')}catch{}}
+ syncAudioMix();if(effectsOn)beep('ui');musicTick()
+}
+// Capturing keyboard, mouse and touch input also solves mobile autoplay restrictions.
+document.addEventListener('pointerdown',unlockAudio,true);
+document.addEventListener('touchend',unlockAudio,true);
+document.addEventListener('keydown',unlockAudio,true);
+document.addEventListener('click',e=>{
+ unlockAudio();
+ const b=e.target?.closest?.('button');if(b&&!b.disabled&&!['sound','left','right','shift','pulse','shield','start','startBoss','startDaily','retry','nextContract','musicToggle','effectsToggle','endless','restart','playMission','tryEndless','help'].includes(b.id)&&!b.dataset?.contract&&!b.dataset?.skin&&!b.dataset?.themeIndex)beep('ui')
+},true);
 function toast(msg,danger=false){$('toast').textContent=msg;$('toast').className='visible'+(danger?' danger':'');toastUntil=viewTime+1.5}
 function updateHud(){let c=contracts[chosen];$('score').textContent=String(Math.floor(score)).padStart(6,'0');$('distance').textContent=Math.floor(dist);$('sector').textContent=mode==='training'||mode==='arena'?'—':procedural()?String(Math.floor(dist/500)+1):String(chosen+1).padStart(2,'0');
  let name=mode==='training'?'Practice':mode==='endless'?'Endless run':mode==='daily'?'Daily challenge':mode==='arena'?'Boss practice':c.name;
@@ -377,13 +524,13 @@ function fillEndless(){while(nextSpawn<dist+FAR-10){let i=endlessRow++,at=nextSp
   nextSpawn+=Math.max(24,34-Math.floor((at-SHIP_Z)/500)*1.3);
  }}
 function burst(x,color,n=15){for(let i=0;i<n;i++)particles.push({x,y:.75,z:SHIP_Z,dx:(Math.random()-.5)*9,dy:Math.random()*3-.3,dz:(Math.random()-.5)*10,color,life:.55+Math.random()*.3})}
-function damage(useShield=true){if(useShield&&viewTime<shieldUntil){toast('Shield protected you!');beep('gate');shieldUntil=0;burst(playerX,CYAN,10);return}if(viewTime<hitUntil)return;health--;combo=0;hitUntil=viewTime+.85;shake=8;beep('hit');burst(playerX,'#ff769b');toast(health?'Lost a life!':'No lives left',true);$('game').classList.remove('flash');void $('game').offsetWidth;$('game').classList.add('flash');if(health<=0)finish(false,'You ran out of lives.')}
-function shieldPower(){if(state!=='running'||blocked()||energy<35||viewTime<shieldUntil||(mode==='training'&&lessonIndex!==9))return;energy-=35;shieldUntil=viewTime+2.0;beep('shift');if(mode==='training'){setLesson(10);return}toast('Shield on!');updateHud()}
+function damage(useShield=true){if(useShield&&viewTime<shieldUntil){toast('Shield protected you!');beep('shieldHit');shieldUntil=0;burst(playerX,CYAN,10);return}if(viewTime<hitUntil)return;health--;combo=0;hitUntil=viewTime+.85;shake=8;beep('hit');burst(playerX,'#ff769b');toast(health?'Lost a life!':'No lives left',true);$('game').classList.remove('flash');void $('game').offsetWidth;$('game').classList.add('flash');if(health<=0)finish(false,'You ran out of lives.')}
+function shieldPower(){if(state!=='running'||blocked()||energy<35||viewTime<shieldUntil||(mode==='training'&&lessonIndex!==9))return;energy-=35;shieldUntil=viewTime+2.0;beep('shield');if(mode==='training'){setLesson(10);return}toast('Shield on!');updateHud()}
 function bossOpen(){return !!boss&&boss.fired&&!boss.hit&&boss.timer<boss.cycleLength-.16}
-function nextBossAttack(){if(!boss)return;boss.timer=0;boss.fired=false;boss.hit=false;boss.color=boss.cycle%2?0:1;let target=lane;boss.danger=[target];if(boss.max>=5){boss.danger.push((target+1+(boss.cycle%2))%3)}boss.cycle++}
-function beginBoss(finalBoss=false){objects=[];health=Math.max(health,2);energy=Math.max(energy,80);boss={name:finalBoss?'Rift guardian':'Bridge guardian',hp:finalBoss?5:3,max:finalBoss?5:3,cycleLength:finalBoss?3.55:4.05,attackAt:finalBoss?1.25:1.65,cycle:0,timer:0,fired:false,hit:false,color:1,danger:[]};nextBossAttack();toast('Boss ahead! Dodge red lanes.');beep('start');updateHud()}
-function tickBoss(dt){if(!boss)return;boss.timer+=dt;energy=Math.min(100,energy+dt*23);viewDist+=dt*12;if(!boss.fired&&boss.timer>=boss.attackAt){boss.fired=true;bossFlashUntil=viewTime+.26;beep('hit');if(boss.danger.some(i=>Math.abs(playerX-LANES[i])<1.42)){damage();if(state==='gameover')return}else toast('Nice dodge!')}if(boss.timer>=boss.cycleLength&&state==='running')nextBossAttack()}
-function hitBoss(){if(!bossOpen()){toast('Wait for the boss to open!',true);return}if(phase!==boss.color){toast('Change to '+(boss.color?'purple':'blue')+' first!',true);return}if(energy<40){toast('Wait for power energy!',true);return}energy-=40;empUntil=viewTime+.48;beep('emp');shake=6;boss.hit=true;boss.hp--;score+=500;neutralized++;burst(playerX,phaseColor(),24);if(boss.hp<=0){boss=null;bossFlashUntil=0;finish(true,mode==='arena'?'You defeated the guardian!':'You found every key and defeated the guardian!')}else toast('Boss hit! '+boss.hp+' left');updateHud()}
+function nextBossAttack(){if(!boss)return;boss.timer=0;boss.fired=false;boss.hit=false;boss.color=boss.cycle%2?0:1;let target=lane;boss.danger=[target];if(boss.max>=5){boss.danger.push((target+1+(boss.cycle%2))%3)}boss.cycle++;if(boss.cycle>1)beep('warning')}
+function beginBoss(finalBoss=false){objects=[];health=Math.max(health,2);energy=Math.max(energy,80);boss={name:finalBoss?'Rift guardian':'Bridge guardian',hp:finalBoss?5:3,max:finalBoss?5:3,cycleLength:finalBoss?3.55:4.05,attackAt:finalBoss?1.25:1.65,cycle:0,timer:0,fired:false,hit:false,color:1,danger:[]};nextBossAttack();toast('Boss ahead! Dodge red lanes.');beep('bossStart');updateHud()}
+function tickBoss(dt){if(!boss)return;boss.timer+=dt;energy=Math.min(100,energy+dt*23);viewDist+=dt*12;if(!boss.fired&&boss.timer>=boss.attackAt){boss.fired=true;bossFlashUntil=viewTime+.26;beep('bossAttack');if(boss.danger.some(i=>Math.abs(playerX-LANES[i])<1.42)){damage();if(state==='gameover')return}else toast('Nice dodge!')}if(boss.timer>=boss.cycleLength&&state==='running')nextBossAttack()}
+function hitBoss(){if(!bossOpen()){toast('Wait for the boss to open!',true);beep('error');return}if(phase!==boss.color){toast('Change to '+(boss.color?'purple':'blue')+' first!',true);beep('error');return}if(energy<40){toast('Wait for power energy!',true);beep('error');return}energy-=40;empUntil=viewTime+.48;beep('emp');shake=6;boss.hit=true;boss.hp--;beep('bossHit');score+=500;neutralized++;burst(playerX,phaseColor(),24);if(boss.hp<=0){boss=null;bossFlashUntil=0;finish(true,mode==='arena'?'You defeated the guardian!':'You found every key and defeated the guardian!')}else toast('Boss hit! '+boss.hp+' left');updateHud()}
 function setLesson(index){lessonIndex=index;lessonMoving=false;objects=[];if(index>=lessons.length){trainingComplete();return}
  const l=lessons[index];$('lessonStep').textContent='Lesson '+(index+1)+' of '+lessons.length;$('lessonDots').innerHTML=lessons.map((_,i)=>'<i class="'+(i<=index?'done':'')+'"></i>').join('');$('lessonTitle').textContent=l[0];$('lessonText').textContent=l[1];
  if(index===3||index===5){lessonMoving=true;objects=[{type:'wall',phase:index===3?1:0,at:dist+SHIP_Z+34}]}
@@ -396,21 +543,22 @@ function setLesson(index){lessonIndex=index;lessonMoving=false;objects=[];if(ind
 }
 function trainingComplete(){trained=true;saveProgress();state='gameover';settleRunVisuals();syncOrientation();$('lesson').classList.add('hidden');$('hud').classList.remove('lesson-mode');beep('win');showPanel('<div class="eyebrow">Practice complete</div><h2>You’re ready!</h2><p>You can move, match colors, dodge blocks, collect energy, blast drones and use a shield. Now try a real mission, or see how far you can go in endless mode.</p><button class="primary" id="playMission">Play mission</button><button class="secondary" id="tryEndless">Endless run</button><button class="secondary" id="home">Main menu</button>');$('playMission').onclick=begin;$('tryEndless').onclick=beginEndless;$('home').onclick=goMenu}
 function lessonCollision(o){if(o.type==='wall'){if(o.phase!==phase){toast('Try again: match the gate color.',true);setLesson(lessonIndex);return}cores++;beep('gate');toast('Nice! You got a key.');setLesson(lessonIndex+1);return}
- if(o.type==='block'&&lessonIndex===10){if(Math.abs(playerX-LANES[o.lane])<1.13&&viewTime<shieldUntil){beep('gate');shieldUntil=0;toast('Your shield saved you!');trainingComplete()}else{toast('Try again: stay in the lane with your shield on.',true);setLesson(9)}return}
+ if(o.type==='block'&&lessonIndex===10){if(Math.abs(playerX-LANES[o.lane])<1.13&&viewTime<shieldUntil){beep('shieldHit');shieldUntil=0;toast('Your shield saved you!');trainingComplete()}else{toast('Try again: stay in the lane with your shield on.',true);setLesson(9)}return}
  if(o.type==='block'){if(Math.abs(playerX-LANES[o.lane])>1.13){toast('Great dodge!');setLesson(8)}else{toast('Try again: move into a different lane.',true);setLesson(7)}return}
  if(o.type==='crystal'){if(Math.abs(playerX-LANES[o.lane])<.88){energy=Math.min(100,energy+32);collected++;beep('collect');toast('Great! Energy collected.');setLesson(7)}else{toast('Try again: aim for the yellow crystal.',true);setLesson(6)}}}
 function processCollision(o){if(mode==='training'){lessonCollision(o);return}
  if(o.type==='wall'){if(o.phase!==phase){damage(false);if(state==='running')toast('Wrong color! Key missed.',true)}else{cores++;score+=350;combo++;energy=Math.min(100,energy+15);beep('gate');burst(playerX,phaseColor(),24);toast('Key collected! '+cores+(mode==='mission'?' / '+contracts[chosen].locks.length:''))}return}
  if(o.type==='extract'){if(cores===contracts[chosen].locks.length&&(chosen===3||chosen===7)){dist=contracts[chosen].length;beginBoss(chosen===7);return}finish(cores===contracts[chosen].locks.length,cores===contracts[chosen].locks.length?'You collected every key and reached the finish!':'You missed some keys. Get every key to finish the mission.');return}
  if(Math.abs(playerX-LANES[o.lane])>(o.type==='crystal'?(viewTime<magnetUntil?7.0:.85):1.13))return;
- if(o.type==='repair'){health=Math.min(3,health+1);score+=80;beep('collect');toast('Life restored!');burst(playerX,'#9bffbc',10);return}
- if(o.type==='magnet'){magnetUntil=viewTime+7;score+=100;beep('gate');toast('Magnet on! Crystals come to you.');burst(playerX,'#b9ffe1',10);return}
+ if(o.type==='repair'){health=Math.min(3,health+1);score+=80;beep('repair');toast('Life restored!');burst(playerX,'#9bffbc',10);return}
+ if(o.type==='magnet'){magnetUntil=viewTime+7;score+=100;beep('magnet');toast('Magnet on! Crystals come to you.');burst(playerX,'#b9ffe1',10);return}
  if(o.type==='block'||o.type==='drone'||(o.type==='mine'&&o.phase!==phase)){damage();return}
  combo++;let reward=(o.type==='crystal'?75:125)*Math.min(3,1+Math.floor(combo/4)*.5);score+=reward;
  if(o.type==='crystal'){collected++;energy=Math.min(100,energy+32);beep('collect');toast('+32% power energy');burst(playerX,GOLD)}else{beep('gate');toast('Safe! You matched the color.');burst(playerX,phaseColor())}
 }
 function fireEMP(){if(blocked())return;if(state!=='running'||viewTime<empUntil)return;if(boss){hitBoss();return}if(energy<40||(mode==='training'&&lessonIndex!==8))return;energy-=40;empUntil=viewTime+.48;beep('emp');shake=4;let count=0;
  for(const o of objects){let z=o.at-dist;if(!o.done&&['block','drone','mine'].includes(o.type)&&z>=SHIP_Z-1&&z<=SHIP_Z+39&&Math.abs(objectX(o,z)-playerX)<3.25){o.done=true;count++;neutralized++;score+=150;burst(playerX,GOLD,8)}}
+ if(count)beep('clear');
  if(mode==='training'){if(count){toast('Great work!');setLesson(9)}else{toast('Move near the drone and try again.',true);energy=80}return}
  toast(count?count+' obstacle'+(count>1?'s':'')+' cleared!':'Blast used 40% energy');updateHud()
 }
@@ -432,21 +580,22 @@ function startMain(){if(trained)begin();else beginTraining()}
 // The menu is a separate, motionless scene, never a continuation of the last run.
 function settleRunVisuals(){shake=0;hitUntil=-1;empUntil=0;shieldUntil=0;magnetUntil=0;bossFlashUntil=0;toastUntil=0;particles=[];touchStart=null;$('game').classList.remove('flash');$('toast').classList.remove('visible')}
 function goMenu(){state='menu';mode='mission';boss=null;settleRunVisuals();viewTime=0;viewDist=0;dist=0;playerX=0;lane=1;phase=0;objects=[];$('game').classList.remove('playing');syncOrientation();$('modal').classList.add('hidden');$('hud').classList.add('hidden');$('lesson').classList.add('hidden');$('hud').classList.remove('lesson-mode','boss-mode');$('menu').classList.remove('hidden');$('menu').scrollTop=0;displayContract()}
-function move(d){if(state!=='running'||blocked())return;lane=clamp(lane+d,0,2);if(mode==='training'){if(lessonIndex===0&&lane===0){toast('Nice!');setLesson(1)}else if(lessonIndex===1&&lane===1){toast('Great!');setLesson(2)}}}
-function shift(){if(state!=='running'||blocked()||viewTime<shiftUntil)return;phase=1-phase;shiftUntil=viewTime+.24;beep('shift');if(mode==='training'){if(lessonIndex===2&&phase===1)setLesson(3);else if(lessonIndex===4&&phase===0)setLesson(5)}updateHud()}
+function move(d){if(state!=='running'||blocked())return;let prevLane=lane;lane=clamp(lane+d,0,2);if(lane!==prevLane)beep('move');if(mode==='training'){if(lessonIndex===0&&lane===0){toast('Nice!');setLesson(1)}else if(lessonIndex===1&&lane===1){toast('Great!');setLesson(2)}}}
+function shift(){if(state!=='running'||blocked()||viewTime<shiftUntil)return;phase=1-phase;shiftUntil=viewTime+.24;beep(phase?'shiftPurple':'shiftBlue');if(mode==='training'){if(lessonIndex===2&&phase===1)setLesson(3);else if(lessonIndex===4&&phase===0)setLesson(5)}updateHud()}
 function showPanel(html){$('panel').classList.toggle('themes-panel',state==='themes');$('panel').innerHTML=html;$('modal').classList.remove('hidden');const first=$('panel').querySelector('button:not(:disabled)');first&&first.focus()}
-function pause(){if(state==='running'){state='paused';syncOrientation();touchStart=null;showPanel('<h2>Paused</h2><p>Take your time. You can continue whenever you are ready.</p><button class="primary" id="resume">Continue</button><button class="secondary" id="pauseControls">Controls</button><button class="secondary" id="restart">Start again</button><button class="secondary" id="home">Main menu</button>');$('resume').onclick=resume;$('pauseControls').onclick=()=>controlSettings('paused');$('restart').onclick=restartRun;$('home').onclick=goMenu}else if(state==='paused')resume()}
+function pause(){if(state==='running'){state='paused';syncOrientation();touchStart=null;showPanel('<h2>Paused</h2><p>Take your time. You can continue whenever you are ready.</p><button class="primary" id="resume">Continue</button><button class="secondary" id="pauseControls">Settings</button><button class="secondary" id="restart">Start again</button><button class="secondary" id="home">Main menu</button>');$('resume').onclick=resume;$('pauseControls').onclick=()=>controlSettings('paused');$('restart').onclick=restartRun;$('home').onclick=goMenu}else if(state==='paused')resume()}
 function resume(){state='running';$('modal').classList.add('hidden');syncOrientation()}
 function controlSettings(from='menu'){
  controlsReturn=from;state='controls';syncOrientation();
- showPanel('<h2>Controls</h2><p>Swipe left or right to steer. Choose whether you also want arrow buttons on the screen.</p><div class="control-choices"><button id="swipeOnly" class="control-choice" aria-pressed="'+(!showArrows)+'"><span>Swipe only</span><small>Steer with your finger</small></button><button id="swipeArrows" class="control-choice" aria-pressed="'+showArrows+'"><span>Swipe + arrows</span><small>Both ways to steer</small></button></div><p class="controls-note"><b>COLOR</b> changes color. <b>BLAST</b> clears hazards. <b>SHIELD</b> blocks one hit. Keyboard and gamepad still work.</p><button class="primary" id="controlBack">Done</button>');
+ showPanel('<h2>Settings</h2><p>Swipe left or right to steer. Choose whether you also want arrow buttons on the screen.</p><div class="control-choices"><button id="swipeOnly" class="control-choice" aria-pressed="'+(!showArrows)+'"><span>Swipe only</span><small>Steer with your finger</small></button><button id="swipeArrows" class="control-choice" aria-pressed="'+showArrows+'"><span>Swipe + arrows</span><small>Both ways to steer</small></button></div><p class="controls-note"><b>COLOR</b> changes color. <b>BLAST</b> clears hazards. <b>SHIELD</b> blocks one hit. Keyboard and gamepad still work.</p><div class="audio-settings"><strong>Audio</strong><div class="control-choices audio-choices"><button id="musicToggle" class="control-choice" aria-pressed="'+musicOn+'"><span>Music</span><small>'+(musicOn?'On':'Off')+'</small></button><button id="effectsToggle" class="control-choice" aria-pressed="'+effectsOn+'"><span>Sound effects</span><small>'+(effectsOn?'On':'Off')+'</small></button></div><p class="controls-note">Use the speaker icon to mute everything.</p></div><button class="primary" id="controlBack">Done</button>');
  const choose=v=>{setArrows(v);$('swipeOnly').setAttribute('aria-pressed',String(!v));$('swipeArrows').setAttribute('aria-pressed',String(v))};
  $('swipeOnly').onclick=()=>choose(false);$('swipeArrows').onclick=()=>choose(true);$('controlBack').onclick=closeControls;
+ const setAudioButton=(id,key)=>{toggleAudioSetting(key);const on=key==='music'?musicOn:effectsOn;$(id).setAttribute('aria-pressed',String(on));$(id).innerHTML='<span>'+(key==='music'?'Music':'Sound effects')+'</span><small>'+(on?'On':'Off')+'</small>'};$('musicToggle').onclick=()=>setAudioButton('musicToggle','music');$('effectsToggle').onclick=()=>setAudioButton('effectsToggle','effects');
 }
 function closeControls(){if(controlsReturn==='paused'){state='running';pause()}else goMenu()}
 
 function finish(success=false,reason='Run ended.'){if(state==='gameover')return;state='gameover';settleRunVisuals();syncOrientation();boss=null;if(mode==='training'){trainingComplete();return}
- const isEndless=mode==='endless',isDaily=mode==='daily',isArena=mode==='arena',isMission=mode==='mission';if(success){score+=500+health*100;if(isMission){if(!completed.includes(chosen))completed.push(chosen);unlocked=Math.max(unlocked,Math.min(contracts.length-1,chosen+1))}beep('win')}
+ const isEndless=mode==='endless',isDaily=mode==='daily',isArena=mode==='arena',isMission=mode==='mission';if(success){score+=500+health*100;if(isMission){if(!completed.includes(chosen))completed.push(chosen);unlocked=Math.max(unlocked,Math.min(contracts.length-1,chosen+1))}beep('win')}else beep('fail');
  let n=Math.floor(score);const record=isEndless&&((Math.floor(dist)>endlessBest)||(n>endlessScore));if(n>best)best=n;if(isEndless){endlessBest=Math.max(endlessBest,Math.floor(dist));endlessScore=Math.max(endlessScore,n)}if(isDaily){if(dailyBestDay!==dailyDay){dailyBestDay=dailyDay;dailyBestScore=0}dailyBestScore=Math.max(dailyBestScore,n)}
  let bonus=0;if(isDaily&&success&&dailyRewardDay!==dailyDay){dailyRewardDay=dailyDay;bonus=35;reason+=' Daily bonus: +35 coins.'}
  earned=isArena?0:Math.max(0,Math.floor(dist/45)+cores*2+Math.floor(collected/2)+(success?12:0)+bonus);coins+=earned;saveProgress();
@@ -465,7 +614,7 @@ function themeMenu(){
  state='themes';
  showPanel('<div class="theme-heading"><div><h2>Choose your world.</h2><p>Earn coins by playing. Unlock a world, then use it anytime. Your missions stay the same.</p></div><div class="theme-tools"><div class="theme-wallet">Coins <strong id="themeCoins">'+coins+'</strong></div><button class="theme-back" id="exitThemes" aria-label="Back to main menu">Back</button></div></div><div class="theme-grid">'+themes.map((t,i)=>'<article class="theme-card '+(themeIndex===i?'selected':'')+'" id="themeCard'+i+'" style="--preview-accent:'+t.accent+'"><canvas id="themePreview'+i+'" width="320" height="150" aria-label="'+t.name+' world preview"></canvas><div class="theme-body"><div class="theme-title"><strong>'+t.name+'</strong><span id="themeStatus'+i+'"></span></div><p>'+t.description+'</p><button class="theme-buy" id="themeBuy'+i+'" data-theme-index="'+i+'"></button></div></article>').join('')+'</div><button class="primary theme-done" id="closeThemes">Done</button>');
  function refresh(){ $('themeCoins').textContent=coins;themes.forEach((t,i)=>{let owns=ownedThemes.includes(i),active=themeIndex===i,btn=$('themeBuy'+i);$('themeCard'+i).classList.toggle('selected',active);$('themeStatus'+i).textContent=active?'Selected':owns?'Owned':t.cost+' coins';btn.disabled=active||(!owns&&coins<t.cost);btn.textContent=active?'Selected':owns?'Use world':coins>=t.cost?'Unlock · '+t.cost+' coins':'Need '+(t.cost-coins)+' more coins';btn.setAttribute('aria-label',active?t.name+' selected':owns?'Use '+t.name:'Unlock '+t.name+' for '+t.cost+' coins')})}
- themes.forEach((t,i)=>{drawThemePreview($('themePreview'+i),i);$('themeBuy'+i).onclick=()=>{if(chooseTheme(i)){refresh();beep('collect')}}});
+ themes.forEach((t,i)=>{drawThemePreview($('themePreview'+i),i);$('themeBuy'+i).onclick=()=>{if(chooseTheme(i)){refresh();beep('unlock')}}});
  $('closeThemes').onclick=goMenu;$('exitThemes').onclick=goMenu;refresh();$('exitThemes').focus?.()
 }
 function dailyMenu(){state='dailyMenu';let d=dailyConfig();showPanel('<div class="daily-date">'+d.day+'</div><h2>Daily challenge.</h2><p>Play the same course as many times as you like today. A new course arrives tomorrow.</p><div class="daily-info"><div><span>Reach</span><strong>'+d.goal+' m</strong></div><div><span>Collect</span><strong>'+d.keys+' keys</strong></div><div><span>One-time daily bonus</span><strong>'+(dailyRewardDay===d.day?'Collected':'35 coins')+'</strong></div><div><span>Today’s best score</span><strong>'+(dailyBestDay===d.day?dailyBestScore.toLocaleString():'0')+'</strong></div></div><button class="primary" id="startDaily">Play daily challenge</button><button class="secondary" id="closeHelp">Back</button>');$('startDaily').onclick=beginDaily;$('closeHelp').onclick=goMenu}
@@ -473,10 +622,10 @@ function arenaMenu(){showPanel('<div class="eyebrow">Boss practice</div><h2>Beat
 function missionSelect(){state='contracts';showPanel('<h2>Choose a mission.</h2><p>Collect every key and reach the finish to unlock the next one.</p><div class="contract-list contract-scroll">'+contracts.map((c,i)=>'<button class="contract-button" data-contract="'+i+'" '+(i>unlocked?'disabled':'')+'><span><strong>'+ (i+1)+'. '+c.name+'</strong><small>'+c.subtitle+' · '+c.locks.length+' keys</small></span><span class="lock">'+(completed.includes(i)?'DONE':i>unlocked?'LOCKED':'PLAY')+'</span></button>').join('')+'</div><div class="mission-list-footer"><button class="secondary" id="bossPractice">Boss practice</button><button class="secondary" id="closeHelp">Back</button></div>');$('bossPractice').onclick=arenaMenu;for(let b of $('panel').querySelectorAll('[data-contract]'))b.onclick=()=>{chosen=Number(b.dataset.contract);begin()};$('closeHelp').onclick=goMenu}
 function help(){beginTraining()}
 function garage(){state='garage';showPanel('<h2>Your garage.</h2><p>Earn coins by playing missions or endless runs. Spend them on new ship colors. All ships play the same.</p><div class="garage-balance"><span>Coins</span><span>◉ '+coins+'</span></div><div class="garage-grid">'+skins.map((k,i)=>{let owned=ownedSkins.includes(i);return '<div class="skin-card '+(skin===i?'selected':'')+'"><svg class="skin-art" viewBox="0 0 100 64" aria-hidden="true"><path d="M50 4 94 49 65 54 50 61 35 54 6 49Z" fill="'+k.colors[3]+'" stroke="'+k.colors[2]+'" stroke-width="2"/><path d="M50 4 65 41 50 54 35 41Z" fill="'+k.colors[2]+'"/><path d="M50 16 59 39 50 47 41 39Z" fill="#14243c"/></svg><strong>'+k.name+'</strong><small>'+(owned?'Owned':k.cost+' coins')+'</small><button data-skin="'+i+'" '+(skin===i||(!owned&&coins<k.cost)?'disabled':'')+'>'+(skin===i?'Selected':owned?'Use ship':coins<k.cost?'Not enough coins':'Unlock')+'</button></div>'}).join('')+'</div><button class="secondary" id="closeHelp">Back</button>');
- for(let b of $('panel').querySelectorAll('[data-skin]'))b.onclick=()=>{let i=Number(b.dataset.skin);if(!ownedSkins.includes(i)){if(coins<skins[i].cost)return;coins-=skins[i].cost;ownedSkins.push(i)}skin=i;saveProgress();displayContract();garage()};$('closeHelp').onclick=goMenu}
+ for(let b of $('panel').querySelectorAll('[data-skin]'))b.onclick=()=>{let i=Number(b.dataset.skin);if(!ownedSkins.includes(i)){if(coins<skins[i].cost)return;coins-=skins[i].cost;ownedSkins.push(i)}skin=i;saveProgress();displayContract();beep('unlock');garage()};$('closeHelp').onclick=goMenu}
 $('start').onclick=startMain;$('help').onclick=help;$('missions').onclick=missionSelect;$('endless').onclick=beginEndless;$('daily').onclick=dailyMenu;$('garage').onclick=garage;$('themes').onclick=themeMenu;$('pause').onclick=pause;$('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('shift').onclick=shift;$('pulse').onclick=fireEMP;$('shield').onclick=shieldPower;
 function soundUI(){$('soundIcon').textContent=soundOn?'◖))':'◖×';$('sound').setAttribute('aria-pressed',String(soundOn));$('sound').title=soundOn?'Mute sound':'Unmute sound'}
-soundUI();$('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('rift-courier-sound',soundOn?'on':'off')}catch{}soundUI();beep('shift')};
+soundUI();$('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('rift-courier-sound',soundOn?'on':'off')}catch{}soundUI();if(soundOn){unlockAudio();beep('ui')}else resetMusic();syncAudioMix();musicTick()};
 async function tryLandscape(){
  try{if(!document.fullscreenElement&&$('game').requestFullscreen)await $('game').requestFullscreen()}catch{}
  try{await window.screen?.orientation?.lock?.('landscape')}catch{}
@@ -504,7 +653,7 @@ function gestureMove(e){
 function gestureEnd(e){if(touchStart?.id===e.pointerId){gestureMove(e);touchStart=null}}
 function gestureCancel(e){if(touchStart?.id===e.pointerId)touchStart=null}
 C.addEventListener('pointerdown',gestureStart);C.addEventListener('pointermove',gestureMove);C.addEventListener('pointerup',gestureEnd);C.addEventListener('pointercancel',gestureCancel);C.addEventListener('lostpointercapture',gestureCancel);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='running')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='running')pause();resetMusic();syncAudioMix();musicTick()}else{syncAudioMix();musicTick()}});
 function readPad(){let g;try{g=navigator.getGamepads?.()[0]}catch{}if(!g)return;let a=g.axes[0]||0,b=g.buttons;let p={l:a<-.55||b[14]?.pressed,r:a>.55||b[15]?.pressed,s:b[0]?.pressed,e:b[2]?.pressed,h:b[1]?.pressed,p:b[9]?.pressed};if(p.l&&!padPrev.l)move(-1);if(p.r&&!padPrev.r)move(1);if(p.s&&!padPrev.s){if(state==='running')shift();else if(state==='menu')startMain();else if(state==='gameover')restartRun()}if(p.e&&!padPrev.e)fireEMP();if(p.h&&!padPrev.h)shieldPower();if(p.p&&!padPrev.p)pause();padPrev=p}
 function frame(now){
  let dt=clamp((now-last)/1000,0,.05);last=now;readPad();
@@ -516,13 +665,13 @@ function frame(now){
    speed=mode==='training'?(lessonMoving?12:0):procedural()?Math.min(43,21+dist/95):Math.min(41,contracts[chosen].speed+dist/145);
    let prev=dist;dist+=speed*dt;viewDist=dist;if(mode!=='training'){score+=speed*dt*.92;energy=Math.min(100,energy+dt*1.4)}
    const processing=objects;
-   for(const o of processing){if(mode!=='training'&&o.type==='drone'&&!o.done&&!o.locked&&o.at-dist<SHIP_Z+29){o.locked=true;o.lane=lane;beep('hit')}if(!o.done&&o.at-prev>SHIP_Z&&o.at-dist<=SHIP_Z){o.done=true;processCollision(o);if(state==='gameover'||objects!==processing)break}}
+   for(const o of processing){if(o.type==='wall'&&!o.done&&!o.warned&&o.at-dist<SHIP_Z+37&&o.at-dist>SHIP_Z){o.warned=true;if(o.phase!==phase)beep('warning')}if(mode!=='training'&&o.type==='drone'&&!o.done&&!o.locked&&o.at-dist<SHIP_Z+29){o.locked=true;o.lane=lane;beep('drone')}if(!o.done&&o.at-prev>SHIP_Z&&o.at-dist<=SHIP_Z){o.done=true;processCollision(o);if(state==='gameover'||objects!==processing)break}}
    objects=objects.filter(o=>o.at>dist-2);if(procedural()&&state==='running'){fillEndless();if(mode==='daily'&&dist>=dailyGoal){dist=dailyGoal;finish(cores>=dailyKeys,cores>=dailyKeys?'You reached the goal with enough keys!':'You reached the finish but missed too many keys.')}}
   }
   shake*=Math.exp(-dt*11);for(const p of particles){p.life-=dt;p.x+=p.dx*dt;p.y+=p.dy*dt;p.z+=p.dz*dt}particles=particles.filter(p=>p.life>0);
   if(viewTime>toastUntil)$('toast').classList.remove('visible');updateHud();
  }
- render();requestAnimationFrame(frame)
+ musicTick();render();requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame);
 })();

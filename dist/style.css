@@ -374,3 +374,6 @@
  #menu .menu-left{display:grid;width:100%;max-width:980px}
  #menu h1{font-size:clamp(30px,min(6.9vw,19vh),82px);margin:6px 0 12px}
 }
+
+/* Audio settings share the responsive control panel. */
+.audio-settings{border-top:1px solid #849bbd40;padding-top:12px;margin-top:12px}.audio-settings>strong{font-size:15px;color:#eff8ff}.audio-choices{margin:10px 0;gap:10px}.audio-choices .control-choice{min-height:64px;padding:12px}.audio-choices .control-choice span{margin-bottom:4px}.audio-settings .controls-note{margin:5px 0 10px}

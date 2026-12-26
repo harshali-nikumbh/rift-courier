@@ -1,0 +1,7 @@
+RIFT COURIER v0.7.0 — AUDIO UPDATE
+Extract into your existing rift-courier project folder (the one containing dist and README.md). Replace the matching files when prompted. No README, screenshots, Git history, configuration, or game saves are included or changed.
+Run: node tests/audio.test.cjs
+Then: git add dist tests/audio.test.cjs
+      git commit -m "Add original arcade music and sound effects"
+      git push
+If Vercel is connected to GitHub, it will deploy the new commit. If you uploaded dist manually, redeploy using the updated dist folder.

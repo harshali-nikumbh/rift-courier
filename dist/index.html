@@ -5,7 +5,7 @@
 <title>Rift Courier — Neon skies. One more run.</title>
 <meta name="description" content="Pilot a hovercraft across the neon rift. Dodge, collect energy, and switch phases in this original arcade game.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=0.6.1">
+<link rel="stylesheet" href="style.css?v=0.7.0">
 </head>
 <body>
 <main id="game">
@@ -13,7 +13,7 @@
 <div class="vignette"></div>
 <header>
  <div class="mark"><svg viewBox="0 0 44 44" width="34" height="34" aria-hidden="true"><path d="M22 2 42 13 42 31 22 42 2 31 2 13Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m23 8-13 17h10l-1 11 15-18H23z" fill="currentColor"/></svg><span>RIFT<span class="dim">/</span>COURIER</span></div>
- <div class="header-actions"><button id="controls" class="icon-btn control-icon" aria-label="Control settings" title="Control settings">⚙</button><button id="sound" class="icon-btn" aria-label="Toggle sound" title="Toggle sound"><span id="soundIcon">◖))</span></button><button id="full" class="icon-btn" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button></div>
+ <div class="header-actions"><button id="controls" class="icon-btn control-icon" aria-label="Game settings" title="Game settings">⚙</button><button id="sound" class="icon-btn" aria-label="Toggle sound" title="Toggle sound"><span id="soundIcon">◖))</span></button><button id="full" class="icon-btn" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button></div>
 </header>
 <section id="menu" class="screen menu">
  <div class="menu-left">
@@ -27,7 +27,7 @@
  </div></div>
  <aside class="menu-right"><div class="tag">YOUR SHIP</div><div class="craft-data"><span>MATCH THE GATE</span><strong><i></i> BLUE <b>↔</b> <i class="purple"></i> PURPLE</strong></div></aside>
 </section>
-<div class="bottom-note"><span><i class="signal"></i> SOLO ARCADE • LOCAL SAVES</span><span>WORLD SHOP · V0.6.1</span></div>
+<div class="bottom-note"><span><i class="signal"></i> SOLO ARCADE • LOCAL SAVES</span><span>AUDIO UPDATE · V0.7.0</span></div>
 <section id="hud" class="hidden" aria-label="Game HUD">
  <div class="hud-top"><div class="hud-left"><div class="label">SCORE</div><div id="score">000000</div><div class="mini"><span id="distance">0</span> M <span class="sep">/</span> RUN <span id="sector">01</span></div></div>
  <div class="hud-center"><div id="sectorName">THE OUTSKIRTS</div><div class="progress"><div id="progress"></div></div><div id="objective"></div><div id="combo"></div></div>
@@ -53,6 +53,6 @@
  </div>
 </section>
 </main>
-<script src="game.js?v=0.6.1"></script>
+<script src="game.js?v=0.7.0"></script>
 </body>
 </html>
