@@ -5,7 +5,7 @@
 <title>Rift Courier — Neon skies. One more run.</title>
 <meta name="description" content="Pilot a hovercraft across the neon rift. Dodge, collect energy, and switch phases in this original arcade game.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=0.6.1">
 </head>
 <body>
 <main id="game">
@@ -18,7 +18,6 @@
 <section id="menu" class="screen menu">
  <div class="menu-left">
  <div class="menu-copy">
- <div class="eyebrow"><span class="signal"></span> READY TO PLAY</div>
  <h1>RIFT<br><em>COURIER</em><span>.</span></h1>
  <p class="lede">Drive. Match colors. Escape.</p>
  <p class="intro">Match colors, dodge trouble and defeat powerful bosses. Try a new daily challenge or see how far you can drive.</p>
@@ -27,8 +26,8 @@
  <div class="best"><span class="best-label">BEST SCORE</span><strong id="bestMenu">0</strong><span class="coin-balance"><span>◉</span> <strong id="coinMenu">0</strong> coins</span></div>
  </div></div>
  <aside class="menu-right"><div class="tag">YOUR SHIP</div><div class="craft-data"><span>MATCH THE GATE</span><strong><i></i> BLUE <b>↔</b> <i class="purple"></i> PURPLE</strong></div></aside>
- <div class="bottom-note"><span><i class="signal"></i> SOLO ARCADE • LOCAL SAVES</span><span>WORLD SHOP · V0.6</span></div>
 </section>
+<div class="bottom-note"><span><i class="signal"></i> SOLO ARCADE • LOCAL SAVES</span><span>WORLD SHOP · V0.6.1</span></div>
 <section id="hud" class="hidden" aria-label="Game HUD">
  <div class="hud-top"><div class="hud-left"><div class="label">SCORE</div><div id="score">000000</div><div class="mini"><span id="distance">0</span> M <span class="sep">/</span> RUN <span id="sector">01</span></div></div>
  <div class="hud-center"><div id="sectorName">THE OUTSKIRTS</div><div class="progress"><div id="progress"></div></div><div id="objective"></div><div id="combo"></div></div>
@@ -54,6 +53,6 @@
  </div>
 </section>
 </main>
-<script src="game.js"></script>
+<script src="game.js?v=0.6.1"></script>
 </body>
 </html>

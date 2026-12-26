@@ -329,12 +329,12 @@ function drawBoss(){
 function drawPlayerPowers(){if(viewTime<shieldUntil){const p=P(playerX,.55,SHIP_Z);glow(p[0],p[1],p[2]*2.1,CYAN,.31);ctx.beginPath();ctx.ellipse(p[0],p[1],p[2]*1.65,p[2]*.94,0,0,Math.PI*2);ctx.strokeStyle='#a6f7ffdd';ctx.lineWidth=2.5;ctx.shadowColor=CYAN;ctx.shadowBlur=16;ctx.stroke();ctx.shadowBlur=0}if(viewTime<magnetUntil){let p=P(playerX,0,SHIP_Z);ctx.beginPath();ctx.ellipse(p[0],p[1],p[2]*1.7,p[2]*.46,0,0,Math.PI*2);ctx.strokeStyle='#a8ffcfaa';ctx.lineWidth=2;ctx.stroke()}}
 function render(){
  ctx.setTransform(DPR,0,0,DPR,0,0);const menu=state==='menu'||state==='help'||state==='contracts'||state==='garage'||state==='dailyMenu'||state==='themes'||(state==='controls'&&controlsReturn==='menu');let targetCX=menu?(W>650?W*.70:W*.62):W*.5;
- CX=targetCX+Math.sin(viewTime*57)*shake;camX=menu?0:playerX*.14;
+ CX=targetCX+(state==='running'&&!blocked()?Math.sin(viewTime*57)*shake:0);camX=menu?0:playerX*.14;
  drawSky(viewTime);drawEnvironment();drawRoad(viewTime);
  const list=menu?[{type:'crystal',lane:0,at:viewDist+32},{type:'wall',phase:0,at:viewDist+44},{type:'wall',phase:1,at:viewDist+78},{type:'block',lane:0,at:viewDist+60}]:objects;
  list.slice().sort((a,b)=>b.at-a.at).forEach(o=>{const z=o.at-viewDist;if(!o.done&&z>2.5&&z<FAR)drawObstacle(o,z)});
  if(!menu)drawBoss();
- if(menu)drawShip(.65,7.7,viewTime,Math.floor(viewTime/5)%2,true);else if(viewTime>hitUntil||Math.floor(viewTime*12)%2===0)drawShip(playerX,SHIP_Z,viewTime,phase);
+ if(menu)drawShip(.65,7.7,viewTime,0,true);else if(state!=='running'||blocked()||viewTime>hitUntil||Math.floor(viewTime*12)%2===0)drawShip(playerX,SHIP_Z,viewTime,phase);
  if(!menu)drawPlayerPowers();
  if(empUntil>viewTime&&!menu){let frac=1-(empUntil-viewTime)/.48;for(let i=0;i<2;i++){let ring=[];let radius=1+frac*5+i*.35;for(let k=0;k<=32;k++){let a=k/32*Math.PI*2;ring.push([playerX+Math.cos(a)*radius,.35,SHIP_Z+Math.sin(a)*radius+frac*12])}line3(ring,rgba(GOLD,(1-frac)*.88),3-i,15)}}
  for(const pt of particles){const p=P(pt.x,pt.y,pt.z);circle(p[0],p[1],clamp(p[2]*.037,1,5),rgba(pt.color,pt.life*1.5))}
@@ -394,7 +394,7 @@ function setLesson(index){lessonIndex=index;lessonMoving=false;objects=[];if(ind
  if(index===10){lessonMoving=true;objects=[{type:'block',lane:lane,at:dist+SHIP_Z+15}]}
  updateHud();
 }
-function trainingComplete(){trained=true;saveProgress();state='gameover';syncOrientation();$('lesson').classList.add('hidden');$('hud').classList.remove('lesson-mode');beep('win');showPanel('<div class="eyebrow">Practice complete</div><h2>You’re ready!</h2><p>You can move, match colors, dodge blocks, collect energy, blast drones and use a shield. Now try a real mission, or see how far you can go in endless mode.</p><button class="primary" id="playMission">Play mission</button><button class="secondary" id="tryEndless">Endless run</button><button class="secondary" id="home">Main menu</button>');$('playMission').onclick=begin;$('tryEndless').onclick=beginEndless;$('home').onclick=goMenu}
+function trainingComplete(){trained=true;saveProgress();state='gameover';settleRunVisuals();syncOrientation();$('lesson').classList.add('hidden');$('hud').classList.remove('lesson-mode');beep('win');showPanel('<div class="eyebrow">Practice complete</div><h2>You’re ready!</h2><p>You can move, match colors, dodge blocks, collect energy, blast drones and use a shield. Now try a real mission, or see how far you can go in endless mode.</p><button class="primary" id="playMission">Play mission</button><button class="secondary" id="tryEndless">Endless run</button><button class="secondary" id="home">Main menu</button>');$('playMission').onclick=begin;$('tryEndless').onclick=beginEndless;$('home').onclick=goMenu}
 function lessonCollision(o){if(o.type==='wall'){if(o.phase!==phase){toast('Try again: match the gate color.',true);setLesson(lessonIndex);return}cores++;beep('gate');toast('Nice! You got a key.');setLesson(lessonIndex+1);return}
  if(o.type==='block'&&lessonIndex===10){if(Math.abs(playerX-LANES[o.lane])<1.13&&viewTime<shieldUntil){beep('gate');shieldUntil=0;toast('Your shield saved you!');trainingComplete()}else{toast('Try again: stay in the lane with your shield on.',true);setLesson(9)}return}
  if(o.type==='block'){if(Math.abs(playerX-LANES[o.lane])>1.13){toast('Great dodge!');setLesson(8)}else{toast('Try again: move into a different lane.',true);setLesson(7)}return}
@@ -429,7 +429,9 @@ function beginArena(){startRun('arena')}
 function beginTraining(){startRun('training')}
 function restartRun(){startRun(mode)}
 function startMain(){if(trained)begin();else beginTraining()}
-function goMenu(){state='menu';$('game').classList.remove('playing');touchStart=null;syncOrientation();mode='mission';boss=null;shieldUntil=0;magnetUntil=0;$('modal').classList.add('hidden');$('hud').classList.add('hidden');$('lesson').classList.add('hidden');$('hud').classList.remove('lesson-mode');$('menu').classList.remove('hidden');displayContract();particles=[]}
+// The menu is a separate, motionless scene, never a continuation of the last run.
+function settleRunVisuals(){shake=0;hitUntil=-1;empUntil=0;shieldUntil=0;magnetUntil=0;bossFlashUntil=0;toastUntil=0;particles=[];touchStart=null;$('game').classList.remove('flash');$('toast').classList.remove('visible')}
+function goMenu(){state='menu';mode='mission';boss=null;settleRunVisuals();viewTime=0;viewDist=0;dist=0;playerX=0;lane=1;phase=0;objects=[];$('game').classList.remove('playing');syncOrientation();$('modal').classList.add('hidden');$('hud').classList.add('hidden');$('lesson').classList.add('hidden');$('hud').classList.remove('lesson-mode','boss-mode');$('menu').classList.remove('hidden');$('menu').scrollTop=0;displayContract()}
 function move(d){if(state!=='running'||blocked())return;lane=clamp(lane+d,0,2);if(mode==='training'){if(lessonIndex===0&&lane===0){toast('Nice!');setLesson(1)}else if(lessonIndex===1&&lane===1){toast('Great!');setLesson(2)}}}
 function shift(){if(state!=='running'||blocked()||viewTime<shiftUntil)return;phase=1-phase;shiftUntil=viewTime+.24;beep('shift');if(mode==='training'){if(lessonIndex===2&&phase===1)setLesson(3);else if(lessonIndex===4&&phase===0)setLesson(5)}updateHud()}
 function showPanel(html){$('panel').classList.toggle('themes-panel',state==='themes');$('panel').innerHTML=html;$('modal').classList.remove('hidden');const first=$('panel').querySelector('button:not(:disabled)');first&&first.focus()}
@@ -443,7 +445,7 @@ function controlSettings(from='menu'){
 }
 function closeControls(){if(controlsReturn==='paused'){state='running';pause()}else goMenu()}
 
-function finish(success=false,reason='Run ended.'){if(state==='gameover')return;state='gameover';syncOrientation();boss=null;shieldUntil=0;if(mode==='training'){trainingComplete();return}
+function finish(success=false,reason='Run ended.'){if(state==='gameover')return;state='gameover';settleRunVisuals();syncOrientation();boss=null;if(mode==='training'){trainingComplete();return}
  const isEndless=mode==='endless',isDaily=mode==='daily',isArena=mode==='arena',isMission=mode==='mission';if(success){score+=500+health*100;if(isMission){if(!completed.includes(chosen))completed.push(chosen);unlocked=Math.max(unlocked,Math.min(contracts.length-1,chosen+1))}beep('win')}
  let n=Math.floor(score);const record=isEndless&&((Math.floor(dist)>endlessBest)||(n>endlessScore));if(n>best)best=n;if(isEndless){endlessBest=Math.max(endlessBest,Math.floor(dist));endlessScore=Math.max(endlessScore,n)}if(isDaily){if(dailyBestDay!==dailyDay){dailyBestDay=dailyDay;dailyBestScore=0}dailyBestScore=Math.max(dailyBestScore,n)}
  let bonus=0;if(isDaily&&success&&dailyRewardDay!==dailyDay){dailyRewardDay=dailyDay;bonus=35;reason+=' Daily bonus: +35 coins.'}
@@ -506,7 +508,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='r
 function readPad(){let g;try{g=navigator.getGamepads?.()[0]}catch{}if(!g)return;let a=g.axes[0]||0,b=g.buttons;let p={l:a<-.55||b[14]?.pressed,r:a>.55||b[15]?.pressed,s:b[0]?.pressed,e:b[2]?.pressed,h:b[1]?.pressed,p:b[9]?.pressed};if(p.l&&!padPrev.l)move(-1);if(p.r&&!padPrev.r)move(1);if(p.s&&!padPrev.s){if(state==='running')shift();else if(state==='menu')startMain();else if(state==='gameover')restartRun()}if(p.e&&!padPrev.e)fireEMP();if(p.h&&!padPrev.h)shieldPower();if(p.p&&!padPrev.p)pause();padPrev=p}
 function frame(now){
  let dt=clamp((now-last)/1000,0,.05);last=now;readPad();
- if(state==='menu'||state==='help'||state==='contracts'||state==='garage'||state==='dailyMenu'||state==='themes'||state==='controls'){viewTime+=dt;viewDist+=dt*9}else if(state==='running'&&!blocked()){
+ // Only advance the simulation during an active run. Menus, results and paused settings stay still.
+ if(state==='running'&&!blocked()){
   viewTime+=dt;playerX+=(LANES[lane]-playerX)*Math.min(1,dt*12);
   if(boss){speed=0;tickBoss(dt)}
   else{

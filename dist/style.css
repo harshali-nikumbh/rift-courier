@@ -353,3 +353,24 @@
 .theme-tools{display:flex;flex:none;align-items:stretch;gap:8px}
 .theme-back{border:1px solid #829bbd66;border-radius:9px;min-width:62px;padding:8px 11px;background:#14253a;color:#e2f1ff;font-size:13px;font-weight:800}
 @media(max-width:650px){.theme-tools{flex-direction:column;gap:6px}.theme-back{min-height:35px;padding:6px 8px}}
+
+/* v0.6.1: independent header, scrollable menu content and separate footer.
+   A short or zoomed-in viewport cannot push the title or controls under the header. */
+#game{--menu-top:96px;--menu-bottom:52px}
+#game > header{background:linear-gradient(180deg,#07101de6,#07101d00)}
+#menu{inset:var(--menu-top) 0 var(--menu-bottom);padding-top:10px;padding-bottom:14px;align-items:safe center;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#405972 transparent}
+#menu .menu-left{margin:0;flex-shrink:0;width:min(100%,690px)}
+#menu h1{font-size:clamp(42px,min(10vw,16.7vh),156px);margin:4px 0 20px}
+#game > .bottom-note{z-index:3;pointer-events:none}
+#menu.hidden + .bottom-note{display:none}
+@media(max-width:650px) and (orientation:portrait){
+ #game{--menu-top:80px;--menu-bottom:8px}
+ #menu{padding-inline:clamp(16px,6vw,24px)}
+ #menu .menu-left{width:min(100%,440px);margin:auto 0}
+ #menu h1{font-size:clamp(38px,13.7vw,90px);margin:6px 0 16px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #game{--menu-top:62px;--menu-bottom:6px}
+ #menu .menu-left{display:grid;width:100%;max-width:980px}
+ #menu h1{font-size:clamp(30px,min(6.9vw,19vh),82px);margin:6px 0 12px}
+}

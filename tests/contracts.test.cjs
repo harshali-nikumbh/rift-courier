@@ -7,7 +7,7 @@ function harness(options={}){
  const gradient={addColorStop(){}};const fakeCtx=new Proxy({}, {get(t,k){return k==='createLinearGradient'||k==='createRadialGradient'?()=>gradient:typeof t[k]!=='undefined'?t[k]:()=>{}},set(t,k,v){t[k]=v;return true}});
  function node(id){if(!elements.has(id))elements.set(id,{id,style:{},classList:cls,children:[{classList:cls},{classList:cls},{classList:cls}],innerHTML:'',textContent:'',clientWidth:options.width||1200,clientHeight:options.height||800,width:320,height:150,offsetWidth:1,addEventListener(){},setAttribute(){},querySelector(){return {focus(){}}},querySelectorAll(){return []},getContext(){return fakeCtx}});return elements.get(id)}
  const sandbox={document:{getElementById:node,addEventListener(){},hidden:false,fullscreenElement:null},window:{addEventListener(){},matchMedia:()=>({matches:!!options.mobile})},navigator:{maxTouchPoints:options.mobile?5:0},devicePixelRatio:1,performance:{now:()=>0},requestAnimationFrame(){},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},console};
- let js=fs.readFileSync('dist/game.js','utf8').replace('requestAnimationFrame(frame);\n})();',`render=()=>{};soundOn=false;globalThis.test={begin,beginTraining,beginEndless,beginDaily,beginArena,shieldPower,dailyConfig,shift,move,frame,fireEMP,gestureStart,gestureMove,gestureEnd,gestureCancel,setArrows,chooseTheme,themeMenu,drawThemePreview,renderWorld(){drawSky(0);drawEnvironment();drawRoad(0);weather()},resize,goMenu,pause,resume,controlSettings,closeControls,viewport(w,h){C.clientWidth=w;C.clientHeight=h;resize()},click(id){$(id).onclick()},select(i){chosen=i},status(){return {state,mode,trained,lessonIndex,orientationBlocked,showArrows,viewTime,themeIndex,ownedThemes:[...ownedThemes],coins,dist,phase,lane,playerX,health,cores,energy,neutralized,unlocked,boss:boss?{...boss,danger:[...boss.danger]}:null,open:bossOpen(),dailyRewardDay,dailyBestScore,dailyGoal,dailyKeys,shieldUntil,objects:objects.map(x=>({...x})),target:contracts[chosen].locks.length}},setTime(v){last=v},store:localStorage};})();`);
+ let js=fs.readFileSync('dist/game.js','utf8').replace('requestAnimationFrame(frame);\n})();',`render=()=>{};soundOn=false;globalThis.test={begin,beginTraining,beginEndless,beginDaily,beginArena,shieldPower,dailyConfig,shift,move,frame,fireEMP,gestureStart,gestureMove,gestureEnd,gestureCancel,setArrows,chooseTheme,themeMenu,drawThemePreview,renderWorld(){drawSky(0);drawEnvironment();drawRoad(0);weather()},resize,goMenu,pause,resume,controlSettings,closeControls,viewport(w,h){C.clientWidth=w;C.clientHeight=h;resize()},click(id){$(id).onclick()},select(i){chosen=i},status(){return {state,mode,trained,lessonIndex,orientationBlocked,showArrows,viewTime,viewDist,shake,hitUntil,themeIndex,ownedThemes:[...ownedThemes],coins,dist,phase,lane,playerX,health,cores,energy,neutralized,unlocked,boss:boss?{...boss,danger:[...boss.danger]}:null,open:bossOpen(),dailyRewardDay,dailyBestScore,dailyGoal,dailyKeys,shieldUntil,objects:objects.map(x=>({...x})),target:contracts[chosen].locks.length}},setTime(v){last=v},store:localStorage};})();`);
  vm.runInNewContext(js,sandbox);
  return sandbox.test;
 }
@@ -84,3 +84,21 @@ const every=harness({store:new Map([['rift-courier-coins','1000']])}),original=h
 for(let i=0;i<6;i++){assert(every.chooseTheme(i));every.begin();assert.equal(JSON.stringify(every.status().objects),course);every.renderWorld();every.goMenu()}
 assert.equal(every.status().coins,150);every.themeMenu();assert.equal(every.status().themeIndex,5);assert.equal(every.status().coins,150);
 console.log('Themes: five paid-in-coins worlds, no double charge, invalid/over-budget purchase blocked, ownership persists, all six scenes render and course geometry unchanged.');
+
+// Regression: a completed/failed run must not leave the menu shaking or scrolling.
+const menuTest=harness();
+const finished=play(menuTest,0,false);assert.equal(finished.state,'gameover');
+assert.equal(finished.shake,0);
+const earnedBefore=finished.coins;
+menuTest.click('home');
+let home=menuTest.status();assert.equal(home.state,'menu');assert.equal(home.viewDist,0);assert.equal(home.viewTime,0);assert.equal(home.shake,0);assert.equal(home.objects.length,0);
+menuTest.setTime(0);
+for(let t=1;t<=240;t++)menuTest.frame(t*16.6667);
+let after=menuTest.status();assert.equal(after.state,'menu');assert.equal(after.viewDist,home.viewDist);assert.equal(after.viewTime,home.viewTime);assert.equal(after.shake,0);assert.equal(after.coins,earnedBefore);
+menuTest.begin();menuTest.setTime(0);menuTest.frame(100);let active=menuTest.status();assert(active.dist>0);
+menuTest.pause();menuTest.click('pauseControls');menuTest.frame(200);menuTest.frame(250);let inSettings=menuTest.status();assert.equal(inSettings.viewTime,active.viewTime);assert.equal(inSettings.viewDist,active.viewDist);
+menuTest.click('controlBack');menuTest.resume();menuTest.frame(266);assert(menuTest.status().dist>active.dist);
+menuTest.goMenu();assert.equal(menuTest.status().viewTime,0);assert.equal(menuTest.status().shake,0);
+g.click('home');g.setTime(0);g.frame(16);assert.equal(g.status().state,'menu');assert.equal(g.status().viewDist,0);
+tutorial.click('home');tutorial.setTime(0);tutorial.frame(16);assert.equal(tutorial.status().state,'menu');assert.equal(tutorial.status().viewTime,0);assert(tutorial.status().trained);
+console.log('v0.6.1: success, failure, practice and pause-settings return to a steady menu without refreshing. Stored rewards and settings survive.');
