@@ -4089,8 +4089,8 @@
       if (state === "running") shift();
       else if (state === "menu" && e.target.tagName !== "BUTTON") startMain();
     }
-    if (k === "q") fireEMP();
-    if (k === "e") shieldPower();
+    if (k === "w" || k === "q") fireEMP();
+    if (k === "s" || k === "e") shieldPower();
     if (k === "escape" || k === "p") {
       if (state === "controls") {
         closeControls();
